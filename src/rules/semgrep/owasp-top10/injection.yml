@@ -1,0 +1,135 @@
+rules:
+  - id: sql-injection-template-literal
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >
+      SQL Injection: User input concatenated directly into SQL query via template literal.
+      Use parameterized queries: db.query('SELECT * FROM users WHERE id = ?', [userId])
+    metadata:
+      cwe: CWE-89
+      owasp: A03_2021
+      confidence: HIGH
+    patterns:
+      - pattern-either:
+          - pattern: |
+              $DB.query(`...${$USER_INPUT}...`)
+          - pattern: |
+              $DB.execute(`...${$USER_INPUT}...`)
+          - pattern: |
+              $DB.query(`...${$REQ.body.$FIELD}...`)
+          - pattern: |
+              $DB.query(`...${$REQ.params.$FIELD}...`)
+          - pattern: |
+              $DB.query(`...${$REQ.query.$FIELD}...`)
+
+  - id: sql-injection-string-concat
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >
+      SQL Injection: User input concatenated into SQL query string.
+      Use parameterized queries instead.
+    metadata:
+      cwe: CWE-89
+      owasp: A03_2021
+      confidence: HIGH
+    patterns:
+      - pattern-either:
+          - pattern: |
+              $DB.query("..." + $USER_INPUT)
+          - pattern: |
+              $DB.query("..." + $REQ.body.$FIELD)
+          - pattern: |
+              $DB.query("..." + $REQ.params.$FIELD)
+          - pattern: |
+              $DB.query("..." + $REQ.query.$FIELD)
+          - pattern: |
+              $DB.query($QUERY + $USER_INPUT)
+
+  - id: sql-injection-knex-raw
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >
+      SQL Injection via knex.raw() with user-controlled input.
+      Use knex.select() or parameterized raw queries.
+    metadata:
+      cwe: CWE-89
+      owasp: A03_2021
+    patterns:
+      - pattern-either:
+          - pattern: |
+              knex.raw("..." + $USER_INPUT)
+          - pattern: |
+              knex.raw(`...${$USER_INPUT}...`)
+          - pattern: |
+              $K.raw("..." + $USER_INPUT)
+
+  - id: command-injection-exec
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >
+      Command Injection: User input used directly in shell command.
+      Use execFile() with argument array instead of exec() with string interpolation.
+    metadata:
+      cwe: CWE-78
+      owasp: A03_2021
+      confidence: HIGH
+    patterns:
+      - pattern-either:
+          - pattern: |
+              exec(`...${$REQUEST.$INPUT}...`)
+          - pattern: |
+              exec($REQUEST.$INPUT)
+          - pattern: |
+              execSync(`...${$REQUEST.$INPUT}...`)
+          - pattern: |
+              execSync($REQUEST.$INPUT)
+          - pattern: |
+              spawn("sh", ["-c", $REQUEST.$INPUT])
+
+  - id: ssrf-user-controlled-url
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >
+      Server-Side Request Forgery (SSRF): User controls the URL being fetched.
+      Validate URLs against an allowlist and block internal IPs.
+    metadata:
+      cwe: CWE-918
+      owasp: A10_2021
+      confidence: HIGH
+    patterns:
+      - pattern-either:
+          - pattern: |
+              fetch($REQ.body.$URL)
+          - pattern: |
+              fetch($REQ.query.$URL)
+          - pattern: |
+              fetch($REQ.params.$URL)
+          - pattern: |
+              axios.get($REQ.body.$URL)
+          - pattern: |
+              axios.get($REQ.query.$URL)
+          - pattern: |
+              axios.post($REQ.body.$URL)
+
+  - id: eval-user-input
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >
+      Remote Code Execution: eval() or new Function() with user-controlled input.
+      Never use eval with untrusted data.
+    metadata:
+      cwe: CWE-94
+      owasp: A03_2021
+      confidence: HIGH
+    patterns:
+      - pattern-either:
+          - pattern: |
+              eval($REQ.body.$X)
+          - pattern: |
+              eval($REQ.query.$X)
+          - pattern: |
+              eval($REQ.params.$X)
+          - pattern: |
+              new Function($REQ.body.$X)
+          - pattern: |
+              new Function($REQ.query.$X)

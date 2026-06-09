@@ -1,0 +1,140 @@
+rules:
+  - id: java-sql-injection-concat
+    languages: [java]
+    severity: ERROR
+    message: >
+      SQL Injection via string concatenation. Use PreparedStatement:
+      PreparedStatement stmt = conn.prepareStatement("SELECT * FROM users WHERE id = ?");
+      stmt.setString(1, userId);
+    metadata:
+      cwe: CWE-89
+      owasp: A03_2021
+      confidence: HIGH
+    patterns:
+      - pattern-either:
+          - pattern: |
+              $ST.executeQuery("..." + $VAR + "...")
+          - pattern: |
+              $ST.executeUpdate("..." + $VAR)
+          - pattern: |
+              $STMT.execute("..." + $VAR)
+          - pattern: |
+              String $Q = "..." + $REQ.getParameter(...) + "..."
+          - pattern: |
+              jdbcTemplate.queryForList("..." + $VAR)
+
+  - id: java-command-injection
+    languages: [java]
+    severity: ERROR
+    message: >
+      Command Injection via Runtime.exec(). Use ProcessBuilder with argument list.
+    metadata:
+      cwe: CWE-78
+      owasp: A03_2021
+      confidence: HIGH
+    patterns:
+      - pattern-either:
+          - pattern: |
+              Runtime.getRuntime().exec($CMD)
+          - pattern: |
+              Runtime.getRuntime().exec("..." + $VAR)
+
+  - id: java-hardcoded-credentials
+    languages: [java]
+    severity: ERROR
+    message: >
+      Hardcoded credentials. Use environment variables or vault.
+    metadata:
+      cwe: CWE-798
+      owasp: A02_2021
+    patterns:
+      - pattern-either:
+          - pattern: |
+              String password = "..."
+          - pattern: |
+              String PASSWORD = "..."
+          - pattern: |
+              String apiKey = "..."
+          - pattern: |
+              final String SECRET = "..."
+
+  - id: java-weak-crypto
+    languages: [java]
+    severity: ERROR
+    message: >
+      Weak cryptographic algorithm. Use bcrypt via jBCrypt or Spring Security.
+    metadata:
+      cwe: CWE-327
+      owasp: A02_2021
+    patterns:
+      - pattern-either:
+          - pattern: |
+              MessageDigest.getInstance("MD5")
+          - pattern: |
+              MessageDigest.getInstance("SHA-1")
+
+  - id: java-xss-response
+    languages: [java]
+    severity: WARNING
+    message: >
+      Potential XSS: Unescaped user input in HTTP response.
+      Use OWASP Encoder or output encoding.
+    metadata:
+      cwe: CWE-79
+      owasp: A03_2021
+    patterns:
+      - pattern-either:
+          - pattern: |
+              response.getWriter().write($REQ.getParameter(...))
+          - pattern: |
+              response.getWriter().print($REQ.getParameter(...))
+          - pattern: |
+              $RESP.getWriter().write($REQ.getParameter(...))
+
+  - id: java-deserialization
+    languages: [java]
+    severity: ERROR
+    message: >
+      Insecure deserialization with ObjectInputStream on untrusted data.
+      Validate and whitelist classes before deserializing.
+    metadata:
+      cwe: CWE-502
+      owasp: A08_2021
+      confidence: HIGH
+    patterns:
+      - pattern: |
+          new ObjectInputStream($INPUT).readObject()
+      - pattern-not-inside: |
+          ...
+          $LOOK_AHEAD.verify(...)
+          ...
+
+  - id: java-path-traversal
+    languages: [java]
+    severity: WARNING
+    message: >
+      Path traversal: User-controlled filename used in file operations.
+      Validate and normalize paths.
+    metadata:
+      cwe: CWE-22
+      owasp: A01_2021
+    patterns:
+      - pattern-either:
+          - pattern: |
+              new FileInputStream($REQ.getParameter(...))
+          - pattern: |
+              new File($REQ.getParameter(...))
+          - pattern: |
+              Files.readAllBytes(Paths.get($REQ.getParameter(...)))
+
+  - id: java-spring-csrf-disabled
+    languages: [java]
+    severity: WARNING
+    message: >
+      Spring Security CSRF protection disabled — vulnerable to CSRF attacks.
+    metadata:
+      cwe: CWE-352
+      owasp: A01_2021
+    patterns:
+      - pattern: |
+          http.csrf().disable()

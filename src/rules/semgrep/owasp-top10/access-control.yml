@@ -1,0 +1,133 @@
+rules:
+  - id: xss-innerhtml
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >
+      XSS via innerHTML with user input. Use textContent or escape HTML.
+    metadata:
+      cwe: CWE-79
+      owasp: A03_2021
+      confidence: HIGH
+    patterns:
+      - pattern-either:
+          - pattern: |
+              $EL.innerHTML = $USER_INPUT
+          - pattern: |
+              $EL.innerHTML = $REQ.body.$FIELD
+          - pattern: |
+              $EL.outerHTML = $USER_INPUT
+
+  - id: xss-doc-write
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >
+      XSS via document.write() with user input.
+    metadata:
+      cwe: CWE-79
+      owasp: A03_2021
+    patterns:
+      - pattern-either:
+          - pattern: |
+              document.write($USER_INPUT)
+          - pattern: |
+              document.writeln($USER_INPUT)
+
+  - id: path-traversal-fs
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >
+      Path traversal: User input used directly in file path operations.
+      Resolve and validate paths against a base directory.
+    metadata:
+      cwe: CWE-22
+      owasp: A01_2021
+      confidence: HIGH
+    patterns:
+      - pattern-either:
+          - pattern: |
+              fs.readFile($REQ.query.$FILE, ...)
+          - pattern: |
+              fs.readFile($REQ.params.$FILE, ...)
+          - pattern: |
+              fs.readFileSync($REQ.query.$FILE, ...)
+          - pattern: |
+              fs.createReadStream($REQ.query.$FILE)
+
+  - id: no-rate-limit
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >
+      Auth endpoint without rate limiting. Add rate limiting to prevent brute force.
+    metadata:
+      cwe: CWE-307
+      owasp: A07_2021
+    patterns:
+      - pattern-either:
+          - pattern: |
+              $APP.post("/login", $HANDLER)
+          - pattern: |
+              $APP.post("/signin", $HANDLER)
+          - pattern: |
+              $APP.post("/api/login", $HANDLER)
+      - pattern-not-inside: |
+          ...
+          rateLimit(...)
+          ...
+
+  - id: mass-assignment
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >
+      Mass assignment: User input spread directly into database create/update.
+      Whitelist allowed fields explicitly.
+    metadata:
+      cwe: CWE-915
+      owasp: A04_2021
+      ai_generated_pattern: true
+    patterns:
+      - pattern-either:
+          - pattern: |
+              $MODEL.create($REQ.body)
+          - pattern: |
+              $MODEL.update($REQ.body, ...)
+          - pattern: |
+              $USER.update($REQ.body)
+          - pattern: |
+              $DB.collection.insert($REQ.body)
+
+  - id: prototype-pollution
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >
+      Prototype pollution via _.merge/_.set with user input.
+      Use Object.assign or lodash merge with sanitized input.
+    metadata:
+      cwe: CWE-1321
+      owasp: A08_2021
+    patterns:
+      - pattern-either:
+          - pattern: |
+              _.merge($OBJ, $REQ.body)
+          - pattern: |
+              _.merge($OBJ, JSON.parse($REQ.body.$FIELD))
+          - pattern: |
+              _.set($OBJ, $REQ.body.$KEY, $VAL)
+          - pattern: |
+              _.defaultsDeep($OBJ, $REQ.body)
+
+  - id: unsafe-redirect
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >
+      Open redirect with user-controlled URL. Validate redirect URLs.
+    metadata:
+      cwe: CWE-601
+      owasp: A01_2021
+    patterns:
+      - pattern-either:
+          - pattern: |
+              res.redirect($REQ.query.$URL)
+          - pattern: |
+              res.redirect($REQ.body.$URL)
+          - pattern: |
+              res.redirect($REQ.params.$URL)

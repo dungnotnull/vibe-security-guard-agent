@@ -1,0 +1,91 @@
+rules:
+  - id: error-stack-exposed
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >
+      Stack trace exposed to HTTP client via res.json(err) or err.stack.
+      Use generic error messages for client responses and log details server-side.
+    metadata:
+      cwe: CWE-209
+      owasp: A05_2021
+    patterns:
+      - pattern-either:
+          - pattern: |
+              res.json({ error: $ERR.stack })
+          - pattern: |
+              res.send($ERR.stack)
+          - pattern: |
+              res.json({ ..., stack: $ERR.stack, ... })
+          - pattern: |
+              res.json($ERR)
+          - pattern: |
+              res.status(500).json({ error: $ERR.message })
+
+  - id: sensitive-data-logged
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >
+      Sensitive data (password, token, secret) being written to logs.
+      Never log sensitive values — log WHAT happened, not the sensitive data.
+    metadata:
+      cwe: CWE-532
+      owasp: A09_2021
+    patterns:
+      - pattern-either:
+          - pattern: |
+              console.log("...", $PASSWORD)
+          - pattern: |
+              console.log("...", $TOKEN)
+          - pattern: |
+              console.log("...", $SECRET)
+          - pattern: |
+              console.log(process.env.$SECRET_VAR)
+          - pattern: |
+              $LOGGER.info("...", $PASSWORD)
+
+  - id: missing-security-headers
+    languages: [javascript, typescript]
+    severity: INFO
+    message: >
+      Express app does not use helmet for security headers.
+      Add: import helmet from 'helmet'; app.use(helmet());
+    metadata:
+      cwe: CWE-693
+      owasp: A05_2021
+    patterns:
+      - pattern: |
+          const app = express()
+      - pattern-not-inside: |
+          ...
+          $APP.use(helmet(...))
+          ...
+
+  - id: cors-wildcard
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >
+      CORS configured to allow all origins.
+      Restrict to known domains via environment variable.
+    metadata:
+      cwe: CWE-614
+      owasp: A05_2021
+    patterns:
+      - pattern-either:
+          - pattern: |
+              cors({ origin: "*" })
+          - pattern: |
+              cors({ origin: '*' })
+          - pattern: |
+              $RES.setHeader("Access-Control-Allow-Origin", "*")
+
+  - id: x-powered-by
+    languages: [javascript, typescript]
+    severity: INFO
+    message: >
+      'x-powered-by' header exposes Express version.
+      Disable with app.disable('x-powered-by') or helmet.
+    metadata:
+      cwe: CWE-693
+      owasp: A05_2021
+    pattern: |
+      app.use(express())

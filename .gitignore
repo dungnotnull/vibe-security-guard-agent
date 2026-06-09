@@ -1,0 +1,43 @@
+# .gitignore
+
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Environment variables (contains secrets)
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/settings.json
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Tests
+coverage/
+
+# Semgrep cache
+.semgrep/
+
+# Command Code
+.commandcode/
+
+# Security reports (generated locally)
+security-reports/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Terraform
+.terraform/
+*.tfstate*

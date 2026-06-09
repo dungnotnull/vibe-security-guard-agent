@@ -1,0 +1,129 @@
+rules:
+  - id: jwt-algorithm-none-allowed
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >
+      JWT 'none' algorithm allows signature bypass.
+      Always specify exact algorithm: jwt.verify(token, secret, { algorithms: ['HS256'] })
+    metadata:
+      cwe: CWE-287
+      owasp: A07_2021
+      confidence: HIGH
+    patterns:
+      - pattern-either:
+          - pattern: |
+              jwt.verify($TOKEN, $SECRET, { algorithms: [..., "none", ...] })
+          - pattern: |
+              jwt.verify($TOKEN, $SECRET, { algorithms: [..., 'none', ...] })
+
+  - id: jwt-rs256-hs256-confusion
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >
+      JWT verification allows both RS256 and HS256 — vulnerable to algorithm confusion attack.
+      Use only one algorithm family: asymmetric OR symmetric, not both.
+    metadata:
+      cwe: CWE-287
+      owasp: A07_2021
+      confidence: HIGH
+    patterns:
+      - pattern: |
+          jwt.verify($TOKEN, $PUBLIC_KEY, $OPTS)
+      - metavariable-pattern:
+          metavariable: $OPTS
+          patterns:
+            - pattern-either:
+                - pattern: |
+                    { algorithms: [..., "RS256", ..., "HS256", ...] }
+                - pattern: |
+                    { algorithms: [..., "HS256", ..., "RS256", ...] }
+
+  - id: jwt-hardcoded-secret
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >
+      JWT secret hardcoded in source code.
+      Use process.env.JWT_SECRET with a random 32+ character secret.
+    metadata:
+      cwe: CWE-798
+      owasp: A07_2021
+    patterns:
+      - pattern-either:
+          - pattern: |
+              jwt.sign($PAYLOAD, "$SECRET")
+          - pattern: |
+              jwt.verify($TOKEN, "$SECRET")
+          - pattern: |
+              jwt.sign($PAYLOAD, '$SECRET')
+          - pattern: |
+              jwt.verify($TOKEN, '$SECRET')
+
+  - id: jwt-no-expiry
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >
+      JWT created without expiresIn — tokens never expire.
+      Add: jwt.sign(payload, secret, { expiresIn: '15m' })
+    metadata:
+      cwe: CWE-613
+      owasp: A07_2021
+    patterns:
+      - pattern: |
+          jwt.sign($PAYLOAD, $SECRET)
+      - pattern-not: |
+          jwt.sign($PAYLOAD, $SECRET, { ..., expiresIn: ..., ... })
+
+  - id: missing-auth-on-route
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >
+      Sensitive route without authentication middleware.
+      Add auth middleware: router.get('/path', authenticate, handler)
+    metadata:
+      cwe: CWE-306
+      owasp: A01_2021
+    patterns:
+      - pattern-either:
+          - pattern: |
+              $APP.get("/api/users", $HANDLER)
+          - pattern: |
+              $APP.post("/api/users", $HANDLER)
+          - pattern: |
+              $APP.delete("/api/users/$PARAM", $HANDLER)
+          - pattern: |
+              $APP.get("/admin", $HANDLER)
+          - pattern: |
+              $ROUTER.get("/", $HANDLER)
+      - pattern-not-inside: |
+          $APP.use($AUTH_MIDDLEWARE)
+          ...
+
+  - id: password-direct-compare
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >
+      Password compared with === instead of bcrypt.compare().
+      AI generators commonly produce this insecure pattern.
+      Use: const isValid = await bcrypt.compare(inputPassword, storedHash);
+    metadata:
+      cwe: CWE-208
+      owasp: A02_2021
+    patterns:
+      - pattern-either:
+          - pattern: |
+              if ($STORED === $INPUT) { ... }
+          - pattern: |
+              if ($STORED == $INPUT) { ... }
+      - metavariable-pattern:
+          metavariable: $STORED
+          patterns:
+            - pattern-either:
+                - pattern: $USER.password
+                - pattern: $USER.hashedPassword
+                - pattern: $ROW.password
+      - metavariable-pattern:
+          metavariable: $INPUT
+          patterns:
+            - pattern-either:
+                - pattern: $REQ.body.password
+                - pattern: password

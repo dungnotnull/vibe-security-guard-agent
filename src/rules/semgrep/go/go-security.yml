@@ -1,0 +1,125 @@
+rules:
+  - id: go-sql-injection-concat
+    languages: [go]
+    severity: ERROR
+    message: >
+      SQL Injection: String concatenation in SQL query. Use placeholders:
+      db.Query("SELECT * FROM users WHERE id = $1", userId)
+    metadata:
+      cwe: CWE-89
+      owasp: A03_2021
+      confidence: HIGH
+    patterns:
+      - pattern-either:
+          - pattern: |
+              $DB.Query("..." + $VAR + "...")
+          - pattern: |
+              $DB.Query(fmt.Sprintf("...%v...", $VAR))
+          - pattern: |
+              $DB.Exec("..." + $VAR)
+          - pattern: |
+              $DB.Exec(fmt.Sprintf("...%v...", $VAR))
+
+  - id: go-command-injection
+    languages: [go]
+    severity: ERROR
+    message: >
+      Command Injection: User input in shell command. Use exec.Command with separate args.
+    metadata:
+      cwe: CWE-78
+      owasp: A03_2021
+      confidence: HIGH
+    patterns:
+      - pattern-either:
+          - pattern: |
+              exec.Command("sh", "-c", $USER_INPUT)
+          - pattern: |
+              exec.Command("bash", "-c", $USER_INPUT)
+          - pattern: |
+              os/exec.Command("sh", "-c", $USER_INPUT)
+
+  - id: go-hardcoded-secret
+    languages: [go]
+    severity: ERROR
+    message: >
+      Hardcoded secret. Use environment variables via os.Getenv().
+    metadata:
+      cwe: CWE-798
+      owasp: A02_2021
+    patterns:
+      - pattern-either:
+          - pattern: |
+              const $SECRET = "..."
+          - pattern: |
+              var apiKey = "..."
+          - pattern: |
+              jwtSecret := "..."
+
+  - id: go-weak-crypto
+    languages: [go]
+    severity: ERROR
+    message: >
+      Weak cryptographic hash for passwords. Use bcrypt or argon2.
+    metadata:
+      cwe: CWE-327
+      owasp: A02_2021
+    patterns:
+      - pattern-either:
+          - pattern: |
+              md5.Sum(...)
+          - pattern: |
+              sha1.Sum(...)
+          - pattern: |
+              md5.New()
+          - pattern: |
+              sha1.New()
+
+  - id: go-math-rand-crypto
+    languages: [go]
+    severity: WARNING
+    message: >
+      math/rand used for security-sensitive operation. Use crypto/rand instead.
+    metadata:
+      cwe: CWE-330
+      owasp: A02_2021
+    patterns:
+      - pattern-either:
+          - pattern: |
+              rand.Intn($N)
+          - pattern: |
+              rand.Int()
+      - pattern-inside: |
+          import "math/rand"
+          ...
+
+  - id: go-template-xss
+    languages: [go]
+    severity: WARNING
+    message: >
+      html/template unescaped output — potential XSS. Use {{.}} instead of unescaped.
+    metadata:
+      cwe: CWE-79
+      owasp: A03_2021
+    patterns:
+      - pattern-either:
+          - pattern: |
+              template.HTML($UNTRUSTED)
+          - pattern: |
+              template.JS($UNTRUSTED)
+          - pattern: |
+              template.URL($UNTRUSTED)
+
+  - id: go-tls-minversion
+    languages: [go]
+    severity: WARNING
+    message: >
+      TLS configured without minimum version — may allow insecure protocols.
+      Set MinVersion: tls.VersionTLS12
+    metadata:
+      cwe: CWE-319
+      owasp: A02_2021
+    patterns:
+      - pattern: |
+          tls.Config{...}
+      - pattern-not: |
+          tls.Config{..., MinVersion: tls.VersionTLS12, ...}

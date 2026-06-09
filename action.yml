@@ -1,0 +1,114 @@
+name: 'Vibe Security Guard'
+description: 'Automated security scanning for AI-generated code. Catches OWASP Top 10 vulnerabilities, hardcoded secrets, and insecure patterns before they reach production.'
+author: 'vibe-security-guard'
+branding:
+  icon: 'shield'
+  color: 'red'
+
+inputs:
+  anthropic-api-key:
+    description: 'Anthropic API key for LLM-powered deep analysis (optional — fast mode works without it)'
+    required: false
+    default: ''
+  
+  scan-mode:
+    description: 'Scan mode: fast (Semgrep only, < 10s) or full (Semgrep + LLM deep analysis)'
+    required: false
+    default: 'fast'
+  
+  fail-on:
+    description: 'Severities that cause CI failure: CRITICAL,HIGH,MEDIUM'
+    required: false
+    default: 'CRITICAL,HIGH'
+  
+  post-pr-comment:
+    description: 'Post findings as PR review comments'
+    required: false
+    default: 'true'
+  
+  generate-patches:
+    description: 'Generate fix suggestions for vulnerabilities'
+    required: false
+    default: 'true'
+  
+  upload-sarif:
+    description: 'Upload SARIF report to GitHub Security tab'
+    required: false
+    default: 'true'
+  
+  rules-path:
+    description: 'Path to custom Semgrep rules directory'
+    required: false
+    default: ''
+  
+  include-patterns:
+    description: 'File patterns to include (glob, comma-separated)'
+    required: false
+    default: '**/*.ts,**/*.tsx,**/*.js,**/*.jsx,**/*.py,**/*.go,**/*.java,**/*.php'
+  
+  exclude-patterns:
+    description: 'File patterns to exclude (glob, comma-separated)'
+    required: false
+    default: '**/node_modules/**,**/dist/**,**/.git/**,**/test/**,**/tests/**,**/__tests__/**'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+
+    - name: Install Semgrep
+      run: python3 -m pip install semgrep
+      shell: bash
+
+    - name: Install vibe-security-guard
+      run: npm install -g vibe-security-guard
+      shell: bash
+
+    - name: Run Security Scan
+      id: scan
+      run: |
+        vibe-security scan \
+          --dir . \
+          --mode ${{ inputs.scan-mode }} \
+          --fail-on "${{ inputs.fail-on }}" \
+          --output ./security-reports
+      shell: bash
+      env:
+        ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
+      continue-on-error: true
+
+    - name: Upload SARIF
+      if: ${{ inputs.upload-sarif == 'true' && always() }}
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: security-reports/security-report.sarif
+        category: vibe-security-guard
+
+    - name: Post PR Comment
+      if: ${{ inputs.post-pr-comment == 'true' && github.event_name == 'pull_request' && always() }}
+      uses: actions/github-script@v7
+      with:
+        script: |
+          const fs = require('fs');
+          const path = require('path');
+          const reportPath = path.join(process.cwd(), 'security-reports', 'security-report.md');
+          
+          if (fs.existsSync(reportPath)) {
+            const report = fs.readFileSync(reportPath, 'utf-8');
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: report
+            });
+          } else {
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: '✅ **Security Guard**: No vulnerabilities found in this PR.'
+            });
+          }

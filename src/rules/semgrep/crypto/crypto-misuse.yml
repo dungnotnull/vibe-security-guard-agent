@@ -1,0 +1,119 @@
+rules:
+  - id: password-hashed-with-md5
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >
+      Password hashed with MD5 — insecure for passwords.
+      Use bcrypt with cost factor 12: const hash = await bcrypt.hash(password, 12)
+    metadata:
+      cwe: CWE-327
+      owasp: A02_2021
+      confidence: HIGH
+    patterns:
+      - pattern-either:
+          - pattern: |
+              md5($PASSWORD)
+          - pattern: |
+              crypto.createHash("md5").update($PASSWORD)
+          - pattern: |
+              crypto.createHash('md5').update($PASSWORD)
+          - pattern: |
+              $VAR.digest("md5")
+
+  - id: password-hashed-with-sha1
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >
+      Password hashed with SHA1 — insecure for passwords.
+      Use bcrypt with cost factor 12.
+    metadata:
+      cwe: CWE-327
+      owasp: A02_2021
+      confidence: HIGH
+    patterns:
+      - pattern-either:
+          - pattern: |
+              sha1($PASSWORD)
+          - pattern: |
+              crypto.createHash("sha1").update($PASSWORD)
+          - pattern: |
+              crypto.createHash('sha1').update($PASSWORD)
+
+  - id: password-stored-plaintext
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >
+      Password stored without hashing.
+      Hash passwords with bcrypt before storing: const hash = await bcrypt.hash(password, 12);
+    metadata:
+      cwe: CWE-312
+      owasp: A02_2021
+      confidence: HIGH
+    patterns:
+      - pattern-either:
+          - pattern: |
+              $USER.password = $REQ.body.password
+          - pattern: |
+              $USER.password = $PASSWORD
+          - pattern: |
+              $DB.create({ ..., password: $REQ.body.password })
+          - metavariable-pattern:
+              metavariable: $PASSWORD
+              pattern: $REQ.body.password
+
+  - id: math-random-security-sensitive
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >
+      Math.random() used for security-sensitive operation.
+      Use crypto.randomUUID() or crypto.randomBytes() for CSPRNG.
+    metadata:
+      cwe: CWE-330
+      owasp: A02_2021
+    patterns:
+      - pattern-either:
+          - pattern: |
+              Math.random().toString(36)
+          - pattern: |
+              Math.random().toString()
+          - pattern: |
+              Math.floor(Math.random() * $N)
+      - pattern-inside: |
+          function $FUNC(..., $TOKEN, ...) { ... }
+
+  - id: aes-ecb-mode
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >
+      AES-ECB mode is insecure — identical plaintext blocks produce identical ciphertext.
+      Use AES-256-GCM for authenticated encryption.
+    metadata:
+      cwe: CWE-327
+      owasp: A02_2021
+    patterns:
+      - pattern-either:
+          - pattern: |
+              crypto.createCipheriv("aes-128-ecb", ...)
+          - pattern: |
+              crypto.createCipheriv("aes-192-ecb", ...)
+          - pattern: |
+              crypto.createCipheriv("aes-256-ecb", ...)
+          - pattern: |
+              crypto.createCipheriv('aes-128-ecb', ...)
+          - pattern: |
+              crypto.createCipheriv('aes-256-ecb', ...)
+
+  - id: no-iv-in-cipher
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >
+      crypto.createCipher() (without IV) uses a static IV — insecure.
+      Use crypto.createCipheriv() with a random IV.
+    metadata:
+      cwe: CWE-327
+      owasp: A02_2021
+    patterns:
+      - pattern: |
+          crypto.createCipher($ALGO, $KEY)
+      - pattern-not: |
+          crypto.createCipheriv(...)

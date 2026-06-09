@@ -1,0 +1,149 @@
+rules:
+  - id: python-sql-injection-string-concat
+    languages: [python]
+    severity: ERROR
+    message: >
+      SQL Injection: String concatenation in SQL query. Use parameterized queries instead:
+      cursor.execute("SELECT * FROM users WHERE id = %s", (user_id,))
+    metadata:
+      cwe: CWE-89
+      owasp: A03_2021
+      confidence: HIGH
+    patterns:
+      - pattern-either:
+          - pattern: |
+              $CURSOR.execute("..." + $VAR + "...")
+          - pattern: |
+              $CURSOR.execute(f"...{$VAR}...")
+          - pattern: |
+              $CURSOR.execute("..." % $VAR)
+          - pattern: |
+              $CURSOR.execute("...".format($VAR))
+
+  - id: python-command-injection
+    languages: [python]
+    severity: ERROR
+    message: >
+      Command Injection: User input in shell command. Use subprocess.run with list args.
+    metadata:
+      cwe: CWE-78
+      owasp: A03_2021
+      confidence: HIGH
+    patterns:
+      - pattern-either:
+          - pattern: |
+              os.system($CMD)
+          - pattern: |
+              os.popen($CMD)
+          - pattern: |
+              subprocess.call($CMD, shell=True)
+          - pattern: |
+              subprocess.run($CMD, shell=True)
+
+  - id: python-insecure-deserialization
+    languages: [python]
+    severity: ERROR
+    message: >
+      Insecure deserialization with pickle.loads() on untrusted data.
+      Use json.loads() or validate input before unpickling.
+    metadata:
+      cwe: CWE-502
+      owasp: A08_2021
+      confidence: HIGH
+    patterns:
+      - pattern-either:
+          - pattern: |
+              pickle.loads($UNTRUSTED)
+          - pattern: |
+              yaml.load($UNTRUSTED)
+          - pattern: |
+              cPickle.loads($UNTRUSTED)
+      - pattern-not: |
+          yaml.safe_load($UNTRUSTED)
+
+  - id: python-weak-hash
+    languages: [python]
+    severity: ERROR
+    message: >
+      Weak password hashing. Use bcrypt or argon2 instead of MD5/SHA1.
+    metadata:
+      cwe: CWE-327
+      owasp: A02_2021
+    patterns:
+      - pattern-either:
+          - pattern: |
+              hashlib.md5($PASSWORD)
+          - pattern: |
+              hashlib.sha1($PASSWORD)
+          - pattern: |
+              md5($PASSWORD)
+
+  - id: python-hardcoded-secret
+    languages: [python]
+    severity: ERROR
+    message: >
+      Hardcoded secret in source code. Use environment variables via os.environ.get().
+    metadata:
+      cwe: CWE-798
+      owasp: A02_2021
+    patterns:
+      - pattern-either:
+          - pattern: |
+              SECRET_KEY = "..."
+          - pattern: |
+              API_KEY = "..."
+          - pattern: |
+              JWT_SECRET = "..."
+          - pattern: |
+              DATABASE_URL = "postgresql://...:...@..."
+
+  - id: python-flask-debug-enabled
+    languages: [python]
+    severity: WARNING
+    message: >
+      Flask debug mode enabled — exposes interactive debugger to potential attackers.
+      Set debug=False in production.
+    metadata:
+      cwe: CWE-489
+      owasp: A05_2021
+    patterns:
+      - pattern-either:
+          - pattern: |
+              app.run(debug=True)
+          - pattern: |
+              app.debug = True
+
+  - id: python-eval-user-input
+    languages: [python]
+    severity: ERROR
+    message: >
+      eval() or exec() with user-controlled input — Remote Code Execution.
+    metadata:
+      cwe: CWE-94
+      owasp: A03_2021
+      confidence: HIGH
+    patterns:
+      - pattern-either:
+          - pattern: |
+              eval($REQUEST.$PARAM)
+          - pattern: |
+              exec($REQUEST.$PARAM)
+          - pattern: |
+              compile($REQUEST.$PARAM, ...)
+
+  - id: python-django-raw-sql
+    languages: [python]
+    severity: ERROR
+    message: >
+      Django Raw SQL with user input. Use ORM or parameterized queries.
+    metadata:
+      cwe: CWE-89
+      owasp: A03_2021
+    patterns:
+      - pattern-either:
+          - pattern: |
+              $MODEL.objects.raw("..." + $VAR)
+          - pattern: |
+              $MODEL.objects.raw(f"...{$VAR}...")
+          - pattern: |
+              connection.cursor().execute("..." + $VAR)

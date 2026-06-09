@@ -1,0 +1,153 @@
+rules:
+  - id: php-sql-injection-concat
+    languages: [php]
+    severity: ERROR
+    message: >
+      SQL Injection via string concatenation. Use prepared statements with PDO:
+      $stmt = $pdo->prepare("SELECT * FROM users WHERE id = ?");
+      $stmt->execute([$id]);
+    metadata:
+      cwe: CWE-89
+      owasp: A03_2021
+      confidence: HIGH
+    patterns:
+      - pattern-either:
+          - pattern: |
+              mysqli_query($CONN, "..." . $_GET[...] . "...")
+          - pattern: |
+              mysqli_query($CONN, "..." . $_POST[...] . "...")
+          - pattern: |
+              mysql_query("..." . $VAR)
+          - pattern: |
+              $DB->query("..." . $VAR)
+          - pattern: |
+              pg_query($CONN, "..." . $VAR)
+
+  - id: php-xss-echo
+    languages: [php]
+    severity: ERROR
+    message: >
+      Reflected XSS: Direct output of user input without escaping.
+      Use htmlspecialchars($_GET['param'], ENT_QUOTES, 'UTF-8').
+    metadata:
+      cwe: CWE-79
+      owasp: A03_2021
+      confidence: HIGH
+    patterns:
+      - pattern-either:
+          - pattern: |
+              echo $_GET[...]
+          - pattern: |
+              echo $_POST[...]
+          - pattern: |
+              echo $_REQUEST[...]
+          - pattern: |
+              print $_GET[...]
+
+  - id: php-eval-user-input
+    languages: [php]
+    severity: ERROR
+    message: >
+      eval() with user input — Remote Code Execution.
+    metadata:
+      cwe: CWE-94
+      owasp: A03_2021
+      confidence: HIGH
+    patterns:
+      - pattern-either:
+          - pattern: |
+              eval($_GET[...])
+          - pattern: |
+              eval($_POST[...])
+          - pattern: |
+              eval($_REQUEST[...])
+          - pattern: |
+              assert($_GET[...])
+
+  - id: php-hardcoded-creds
+    languages: [php]
+    severity: ERROR
+    message: >
+      Hardcoded database credentials. Use environment variables.
+    metadata:
+      cwe: CWE-798
+      owasp: A02_2021
+    patterns:
+      - pattern-either:
+          - pattern: |
+              $db_password = "..."
+          - pattern: |
+              $DB_PASSWORD = "..."
+          - pattern: |
+              mysqli_connect("...", "...", "...", "...")
+
+  - id: php-weak-hash
+    languages: [php]
+    severity: ERROR
+    message: >
+      Weak password hashing with MD5/SHA1. Use password_hash() with PASSWORD_BCRYPT.
+    metadata:
+      cwe: CWE-327
+      owasp: A02_2021
+    patterns:
+      - pattern-either:
+          - pattern: |
+              md5($PASSWORD)
+          - pattern: |
+              sha1($PASSWORD)
+
+  - id: php-file-inclusion
+    languages: [php]
+    severity: ERROR
+    message: >
+      Local File Inclusion: User-controlled path in include/require.
+      Use a whitelist of allowed files.
+    metadata:
+      cwe: CWE-98
+      owasp: A03_2021
+      confidence: HIGH
+    patterns:
+      - pattern-either:
+          - pattern: |
+              include $_GET[...]
+          - pattern: |
+              require $_GET[...]
+          - pattern: |
+              include_once $_GET[...]
+          - pattern: |
+              require_once $_GET[...]
+          - pattern: |
+              include "..." . $_GET[...]
+          - pattern: |
+              require "..." . $_GET[...]
+
+  - id: php-serialize-untrusted
+    languages: [php]
+    severity: WARNING
+    message: >
+      unserialize() on potentially untrusted data. Use json_decode() instead.
+    metadata:
+      cwe: CWE-502
+      owasp: A08_2021
+    patterns:
+      - pattern-either:
+          - pattern: |
+              unserialize($_GET[...])
+          - pattern: |
+              unserialize($_POST[...])
+          - pattern: |
+              unserialize($_COOKIE[...])
+
+  - id: php-allow-url-include
+    languages: [php]
+    severity: WARNING
+    message: >
+      allow_url_include enabled — allows remote file inclusion attacks.
+    metadata:
+      cwe: CWE-98
+      owasp: A03_2021
+    patterns:
+      - pattern: |
+          ini_set("allow_url_include", "1")
+      - pattern: |
+          ini_set('allow_url_include', '1')

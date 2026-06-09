@@ -1,0 +1,183 @@
+rules:
+  # AI often generates: password in user response object
+  - id: vibe-password-in-response
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >
+      User object with password field returned in HTTP response.
+      AI commonly generates this — always exclude password from API responses.
+    metadata:
+      cwe: CWE-200
+      owasp: A02_2021
+      confidence: HIGH
+      ai_generated_pattern: true
+    patterns:
+      - pattern-either:
+          - pattern: |
+              res.json($USER)
+          - pattern: |
+              res.send($USER)
+          - pattern: |
+              return res.json($USER)
+      - metavariable-pattern:
+          metavariable: $USER
+          patterns:
+            - pattern-either:
+                - pattern: |
+                    { ..., password: ..., ... }
+                - pattern: |
+                    $DB.findMany(...)
+
+  # AI often generates: return all user fields from findMany
+  - id: vibe-select-star-users
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >
+      Selecting all fields from users table may expose password hashes.
+      Explicitly select only needed fields: select: { id: true, email: true, name: true }
+    metadata:
+      cwe: CWE-200
+      owasp: A04_2021
+      ai_generated_pattern: true
+    patterns:
+      - pattern-either:
+          - pattern: |
+              prisma.user.findMany()
+          - pattern: |
+              User.find()
+          - pattern: |
+              $REPO.find()
+
+  # AI often generates: debug console.log with sensitive values
+  - id: vibe-debug-log-sensitive
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >
+      Debug logging of sensitive data. AI generators often add console.log for debugging.
+      Remove before production or mask sensitive values.
+    metadata:
+      cwe: CWE-532
+      owasp: A09_2021
+      ai_generated_pattern: true
+    patterns:
+      - pattern-either:
+          - pattern: |
+              console.log($REQ.body)
+          - pattern: |
+              console.log($REQ.params)
+          - pattern: |
+              console.log(process.env)
+          - pattern: |
+              console.log("...", $TOKEN)
+
+  # AI often generates: try-catch that returns raw error
+  - id: vibe-raw-error-response
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >
+      Raw error object/stack returned to client.
+      AI commonly uses this pattern for "helpful" debugging.
+      Return generic error with correlation ID instead.
+    metadata:
+      cwe: CWE-209
+      owasp: A05_2021
+      ai_generated_pattern: true
+    patterns:
+      - pattern: |
+          try { ... } catch ($ERR) { res.status(500).json($ERR) }
+      - pattern: |
+          try { ... } catch ($ERR) { res.status(500).send($ERR) }
+      - pattern: |
+          try { ... } catch ($ERR) { res.json({ error: $ERR }) }
+
+  # AI often generates: basic-auth comparison with ===
+  - id: vibe-basic-auth-timing-unsafe
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >
+      Basic auth comparison without timing-safe check.
+      Use crypto.timingSafeEqual for credential comparisons.
+    metadata:
+      cwe: CWE-208
+      owasp: A07_2021
+      ai_generated_pattern: true
+    patterns:
+      - pattern: |
+          if ($REQ.headers.authorization === "Basic " + btoa($USER + ":" + $PASS)) { ... }
+
+  # AI often generates: file upload with original filename
+  - id: vibe-unsafe-file-upload-filename
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >
+      File upload uses user-provided filename — risk of path traversal.
+      Generate random filename on server side using uuid.
+    metadata:
+      cwe: CWE-22
+      owasp: A01_2021
+      ai_generated_pattern: true
+    patterns:
+      - pattern: |
+          multer.diskStorage({ ..., destination: ..., filename: (req, file, cb) => { cb(null, file.originalname) } })
+
+  # AI often generates: missing input validation
+  - id: vibe-missing-input-validation
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >
+      Route handler without input validation.
+      AI generates functional code but often skips validation.
+      Add validation: use zod, joi, or express-validator.
+    metadata:
+      cwe: CWE-20
+      owasp: A03_2021
+      ai_generated_pattern: true
+    patterns:
+      - pattern: |
+          $APP.$METHOD($ROUTE, async ($REQ, $RES) => { ... })
+      - pattern-not-inside: |
+          ...
+          $VALIDATE($REQ.body)
+          ...
+
+  # AI often generates: unvalidated redirect
+  - id: vibe-open-redirect
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >
+      Open redirect with user-controlled URL.
+      Validate redirect URLs against an allowlist of known paths.
+    metadata:
+      cwe: CWE-601
+      owasp: A01_2021
+      ai_generated_pattern: true
+    patterns:
+      - pattern-either:
+          - pattern: |
+              res.redirect($REQ.query.$URL)
+          - pattern: |
+              res.redirect($REQ.body.$URL)
+          - pattern: |
+              res.redirect($REQ.params.$URL)
+
+  # AI often generates: rate limiting missing
+  - id: vibe-missing-rate-limit
+    languages: [javascript, typescript]
+    severity: INFO
+    message: >
+      Auth/login endpoint without rate limiting.
+      Add rate limiting to prevent brute force attacks.
+    metadata:
+      cwe: CWE-307
+      owasp: A07_2021
+      ai_generated_pattern: true
+    patterns:
+      - pattern-either:
+          - pattern: |
+              $APP.$METHOD("/login", $HANDLER)
+          - pattern: |
+              $APP.$METHOD("/auth/login", $HANDLER)
+          - pattern: |
+              $APP.$METHOD("/signin", $HANDLER)
+          - pattern: |
+              $APP.$METHOD("/api/login", $HANDLER)
